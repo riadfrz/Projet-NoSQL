@@ -1,0 +1,34 @@
+{
+  "name": "marketplace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "seed": "npm run seed:postgres && npm run seed:mongo && npm run seed:valkey",
+    "seed:postgres": "docker compose exec -T postgres psql -q -v ON_ERROR_STOP=1 -U user -d marketplace -f /docker-entrypoint-initdb.d/01-schema.sql -f /docker-entrypoint-initdb.d/02-seed.sql",
+    "seed:mongo": "docker compose exec -T mongo mongosh --quiet \"mongodb://root:password@localhost:27017/marketplace?authSource=admin\" /docker-entrypoint-initdb.d/01-seed.js",
+    "seed:valkey": "docker compose exec -T valkey valkey-cli FLUSHDB",
+    "typecheck": "tsc --noEmit",
+    "ex1": "tsx src/exercises/mongodb/ex01-rechercher-document.ts",
+    "ex2": "tsx src/exercises/mongodb/ex02-attention-tableaux.ts",
+    "ex3": "tsx src/exercises/mongodb/ex03-modifier-document-imbrique.ts",
+    "ex4": "tsx src/exercises/mongodb/ex04-index.ts",
+    "ex5": "tsx src/exercises/mongodb/ex05-filtrer-projeter.ts",
+    "ex6": "tsx src/exercises/mongodb/ex06-ca-par-categorie.ts",
+    "ex7": "tsx src/exercises/mongodb/ex07-top-produits.ts",
+    "ex8": "tsx src/exercises/valkey/ex08-choisir-structure.ts",
+    "ex9": "tsx src/exercises/valkey/ex09-pubsub-notification.ts",
+    "ex10": "tsx src/exercises/valkey/ex10-stream.ts",
+    "all": "npm run ex1 && npm run ex2 && npm run ex3 && npm run ex4 && npm run ex5 && npm run ex6 && npm run ex7 && npm run ex8 && npm run ex9 && npm run ex10"
+  },
+  "dependencies": {
+    "@valkey/valkey-glide": "2.5.1",
+    "mongodb": "7.6.0",
+    "postgres": "3.4.9"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "tsx": "4.23.13",
+    "typescript": "7.0.2"
+  }
+}

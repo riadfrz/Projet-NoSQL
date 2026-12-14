@@ -1,0 +1,90 @@
+# Architecture du cours : Application TypeScript -> PostgreSQL / MongoDB / Valkey
+# Les ports côté hôte sont décalés (+1) pour éviter les conflits avec des bases
+# déjà installées localement. Dans le réseau Compose, les ports restent ceux par défaut.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: marketplace
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./database/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d marketplace"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mongo:
+    image: mongo:8.0-noble
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: marketplace
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongo_data:/data/db
+      - ./database/mongo:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ ping: 1 })"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  valkey:
+    image: valkey/valkey:9.1.2-alpine
+    ports:
+      - "6380:6379"
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Services Node du cours (optionnels) : exécuter le code dans un conteneur.
+  # node_modules est isolé dans un volume pour ne pas entrer en conflit
+  # avec une installation faite sur la machine hôte (binaires natifs de Valkey GLIDE).
+  node-installer:
+    image: node:24-alpine
+    profiles: ["app"]
+    working_dir: /home/node/project
+    volumes:
+      - .:/home/node/project
+      - node_modules:/home/node/project/node_modules
+    command: npm ci
+
+  app:
+    image: node:24-alpine
+    profiles: ["app"]
+    working_dir: /home/node/project
+    volumes:
+      - .:/home/node/project
+      - node_modules:/home/node/project/node_modules
+    command: npm run dev
+    environment:
+      POSTGRES_URL: postgres://user:password@postgres:5432/marketplace
+      MONGO_URL: mongodb://root:password@mongo:27017/marketplace?authSource=admin
+      VALKEY_HOST: valkey
+      VALKEY_PORT: "6379"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      node-installer:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+  mongo_data:
+  valkey_data:
+  node_modules:
